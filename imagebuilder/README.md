@@ -96,9 +96,9 @@
 | **common** | `./docker-build-bypass.sh -c`（或 `--common`） | ext4 全变体：`combined` / `combined-efi` 的 qcow2 + raw，以及 `rootfs.img.gz` | 开（ext4 产物带 `.gz`） | 否 |
 | **all** | `./docker-build-bypass.sh -a`（或 `--all`） | 上游全部格式：上述 ext4 + squashfs 组合镜像、rootfs 归档、ISO / VDI / VMDK / VHDX | 开（ext4 产物带 `.gz`；squashfs 的 qcow2/vdi/vmdk/vhdx 按上游规则不压缩） | 否 |
 
-**为什么默认关压缩**：上游 `CONFIG_TARGET_IMAGES_GZIP=y` 会把 qcow2 也 gzip 成 `.qcow2.gz`，导入前还得解压，正好违背 qcow2「免解压直接导入」的优势。默认档关掉它，拿到的是未压缩、稀疏（约 48 MiB）、PVE 9.x GUI 可直接上传导入的 `.qcow2`。
+**默认关压缩**：上游会把 qcow2 也 gzip 成 `.qcow2.gz`，导入前还得解压；关掉后拿到的是未压缩、约 48 MiB 的 `.qcow2`，PVE 9.x 可直接导入。
 
-**为什么默认要清理**：raw `*.img` 是 Makefile 里 `IMAGES-y` 无条件生成的，删 `.config` 格式开关去不掉；关掉 gzip 后这些 raw 是**未压缩**的（`combined-efi.img` + `rootfs.img` 合计约 1.6 GB），对 PVE 无用且浪费空间。清理只依据**本次生成的 `sha256sums`** 精确定位文件，同步移除对应校验行，因此 `output/` 里历史遗留的任何镜像都不会被误删；`sha256sum -c sha256sums` 仍全部通过。`common` / `all` 两档不清理，且保留 gzip 压缩，raw 是 `.img.gz`（约 48 MiB）不会撑大磁盘。
+**默认清理 raw**：raw `*.img` 由 Makefile 无条件生成，删 `.config` 开关去不掉，未压缩时合计约 1.6 GB。清理只依据**本次生成的 `sha256sums`** 定位文件并同步移除校验行，不会误删 `output/` 里的历史镜像。`common` / `all` 档保留 gzip 压缩，不清理。
 
 **引导变体**：默认档只保留 EFI（`combined-efi.qcow2`，对应 PVE 的 OVMF / q35）。若要用 SeaBIOS，加 `-c` 或 `-a` 产出带 MBR 的 `combined.*` 变体。`-c` 与 `-a` 互斥，同时给会报错退出。
 

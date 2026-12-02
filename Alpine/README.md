@@ -13,10 +13,6 @@
 | **cloud-init（推荐）** | PVE 8.3+ / 9.x，新建 VM | [PVE9-cloud-init.md](PVE9-cloud-init.md)（GUI + CLI） | 导入 Alpine 官方云镜像，跳过安装流程；主机名 / IP / SSH 公钥在 PVE 里声明式配置，可转模板克隆；默认登录用户 `alpine`（非 root） |
 | 传统 ISO 安装（legacy） | 需要在控制台粘贴执行、非 PVE 环境、或需要自定义分区 / 整盘 sys 安装 | [setup-alpine.sh](setup-alpine.sh) | 生成应答文件后调用 `setup-alpine -f`，在 PVE 控制台粘贴执行 |
 
-**推荐 cloud-init 的理由**：不需要控制台粘贴脚本，也不再需要 virt/raw 安装镜像；公钥由 PVE 注入、不写进仓库；官方镜像默认非 root + doas 提权更安全；版本由镜像文件名钉死，不存在装好系统和 APK 源版本错配；可模板化批量部署。
-
-传统脚本保留作为备选，仍可继续维护使用。
-
 ## 文件说明
 
 ### 1. PVE9-cloud-init.md

@@ -7,7 +7,7 @@
 ## 部署方案
 
 1. PVE 下以 **LXC** 方式安装 Alpine 3.20（脚本按 3.20 适配）。
-2. 初始系统没有 SSH，在 PVE 控制台执行初始化脚本，它会：安装防火墙 / SSH 等工具、清空默认防火墙规则、设置时区、允许 root 远程登录、配置开机启动（nftables / sshd / local / crond）、开启网络转发、从 Alpine `edge/testing` 安装 sing-box 并设为开机启动。
+2. 初始系统没有 SSH，在 PVE 控制台执行初始化脚本：装防火墙 / SSH 等工具、清空默认防火墙规则、配置开机启动（nftables / sshd / local / crond）、开启网络转发、从 Alpine `edge/testing` 安装 sing-box 并设为开机启动。
 3. 重启 LXC 容器，之后可用 SSH 连接。
 4. 在 `settings.json` 里填入订阅地址（需要时也可换模板文件）。
 5. 手动执行一次更新脚本，确认能正常拉取订阅并启动。
@@ -28,7 +28,7 @@ chmod +x singbox-alpine-init.sh
 
 | 文件 | 作用 |
 |------|------|
-| `singbox-alpine-init.sh` | 基础初始化：装工具、配 SSH / 时区 / 转发、安装 sing-box 并设开机启动。设置了更新脚本地址但未下载，属于轻量版 |
+| `singbox-alpine-init.sh` | 基础初始化：装工具、配 SSH / 转发、安装 sing-box 并设开机启动；设置了更新脚本地址但未下载 |
 | `singbox-autoinit-alpine.sh` | 完整初始化：在基础之上把 `singbox-update-and-start.sh` 下载到 `/opt/sing-box-update-and-start/`、生成 `settings.json`、添加「每天 02:00 运行」的 cron |
 | `singbox-update-and-start.sh` | 订阅转换与自更新：克隆 [Toperlock/sing-box-subscribe](https://github.com/Toperlock/sing-box-subscribe) 生成 `providers.json`，套用配置模板，下载 sing-box v1.11（`linux-amd64`），备份旧文件后重启服务 |
 | `settings.json` | 更新脚本的配置文件，见下表 |

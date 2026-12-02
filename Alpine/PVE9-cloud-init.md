@@ -1,17 +1,14 @@
 # 在 Proxmox VE 9.2 上用 cloud-init 部署 Alpine（推荐方式）
 
-> 适用环境：Proxmox VE 9.2、`local-lvm`（LVM-thin）存储。
-> 本文是新建 VM 的**推荐方式**；传统 ISO 控制台安装见 [setup-alpine.sh](setup-alpine.sh)（legacy 备选）。
-> 两种方式的对比见 [README.md](README.md)。
+> 适用环境：Proxmox VE 9.2、`local-lvm`（LVM-thin）存储。传统 ISO 安装见 [setup-alpine.sh](setup-alpine.sh)，两种方式的对比见 [README.md](README.md)。
 
-## 为什么改用 cloud-init
+## 为什么用 cloud-init
 
 Alpine 官方云镜像是**已经装好系统的磁盘**，直接导入即可开机，跳过整个 `setup-alpine -f` 安装流程：
 
 - 不需要在 PVE 控制台粘贴脚本，也不再需要单独的 virt/raw 安装镜像；
 - 主机名、IP、SSH 公钥全部在 PVE 里声明式配置，可转模板 + 克隆批量复用；
-- 官方镜像默认登录用户是 `alpine`（非 root，配好 doas 免密提权），比 root 直登更安全；
-- 公钥由 PVE 注入，脚本和仓库里都不含任何密钥；
+- 官方镜像默认登录用户是 `alpine`（非 root，配好 doas 免密提权），公钥由 PVE 注入，仓库里不含任何密钥；
 - 版本由镜像文件名钉死，不存在「装 3.24 内核配 3.23 源」的错配。
 
 ---
@@ -28,14 +25,14 @@ Alpine 官方云镜像是**已经装好系统的磁盘**，直接导入即可开
 | Machine | Virtual | 文件名**不带** `metal`（那是裸机变体） |
 | 格式 | qcow2 | 导入 local-lvm 时 PVE 自动转成 raw 卷，无需手动转换 |
 
-**关于 Generic / NoCloud / OCI**：3.23.6 起这三者是**同一份 qcow2**（哈希相同）。官方 manifest 里 `identity.cloud: generic`，而 `outputs.qcow2.clouds: [nocloud, oci]` —— Generic 是镜像身份，NoCloud/OCI 只是分发标签。选哪个入口下载到的文件都一样，所以按语义选 Generic 即可。
+3.23.6 起 Generic / NoCloud / OCI 是**同一份 qcow2**（哈希相同），按语义选 Generic 即可。3.23.8 的文件名无前缀：
 
-> 注意：3.23.8 上**不存在** `generic_` / `nocloud_` 前缀的文件（404），那是 3.23.4 及更早的旧版命名。点 Generic 入口下载到的文件名是**无前缀**的：
-> ```
-> alpine-3.23.8-x86_64-bios-cloudinit-r0.qcow2     # SeaBIOS
-> alpine-3.23.8-x86_64-uefi-cloudinit-r0.qcow2     # OVMF
-> ```
-> 旧版（3.23.4 及更早）里 `generic_` 和 `nocloud_` 是两个不同文件，`generic_` 未固定 datasource、只挂 CIDATA 时可能回退到 `DataSourceNone` 导致配置不生效；若必须用旧版，请选 `nocloud_` 前缀那个。
+```
+alpine-3.23.8-x86_64-bios-cloudinit-r0.qcow2     # SeaBIOS
+alpine-3.23.8-x86_64-uefi-cloudinit-r0.qcow2     # OVMF
+```
+
+3.23.4 及更早的旧版命名带 `generic_` / `nocloud_` 前缀，且 `generic_` 可能回退到 `DataSourceNone`；旧版请选 `nocloud_`。
 
 **校验**（同目录下的 `.sha512` / `.asc`，GPG 公钥指纹 `F26A DFAD BAE7 02EF 7AF6 3745 9DA7 EF23 BFFC DF22`）：
 
@@ -148,7 +145,7 @@ qm start 110
 ```
 
 > 说明：
-> - `--sshkeys` 接受**公钥文件路径**（每行一把，OpenSSH 格式），这是 PVE 9.2 手册中的写法；部分旧文档写作 `--sshkey`，以 `--sshkeys` 为准。
+> - `--sshkeys` 接受**公钥文件路径**（每行一把，OpenSSH 格式）。
 > - PVE 8.3 以下没有 `import-from`，改用 `qm importdisk "$VMID" "$IMAGE" "$STORAGE"` 再 `qm set "$VMID" --scsi0 "${STORAGE}:vm-${VMID}-disk-0"`。
 > - 改动 Cloud-Init 配置后，CLI 可用 `qm set "$VMID" --ide2 "${STORAGE}:cloudinit"` 重新生成 ISO，等价于 GUI 的 Regenerate Image。
 
@@ -156,9 +153,7 @@ qm start 110
 
 ## 五、可选进阶：自定义 vendor-data
 
-需要固定时区、预装软件包时，**用 `vendor=` 而不是 `user=`**：
-
-> PVE 的 `--cicustom "user=..."` 是**替换**自动生成的 user-data，不是合并。用了它，PVE 动态注入的 hostname、`alpine` 用户、SSH 公钥全部丢失，克隆时也无法按 VM 改配置。而 PVE **不生成 vendor-data**，挂 `vendor=` 可以补充配置且保留 PVE 的 user-data（cloud-config 合并时 user-data 优先）。
+需要固定时区、预装软件包时用 `vendor=`：`--cicustom "user=..."` 是**替换** PVE 自动生成的 user-data（hostname、`alpine` 用户、公钥全部丢失），而 PVE 不生成 vendor-data，用 `vendor=` 可以追加配置且保留 user-data。
 
 ```sh
 mkdir -p /var/lib/vz/snippets
@@ -181,13 +176,13 @@ qm cloudinit dump "$VMID" user      # 确认 PVE 生成的 user-data 仍在（ho
 
 注意：
 
-- vendor-data 里**不要**写 `users:`、`ssh_authorized_keys`、`hostname`、`fqdn`、`package_upgrade` —— 这些由 PVE 的 user-data 生成或优先，写了会被忽略 / 冲突。
-- 首启的 `package_upgrade: true` 来自 PVE user-data，vendor-data 里写 `false` 压不过它，**必须用 `--ciupgrade 0`** 关掉。
-- 公钥仍用 `--sshkeys` 注入，不要写进 snippets；也不要在 snippets 里放订阅地址、口令、设备 MAC 等私有信息。
+- vendor-data 里**不要**写 `users:`、`ssh_authorized_keys`、`hostname`、`fqdn`、`package_upgrade`，这些由 PVE 的 user-data 生成或优先。
+- 首启的 `package_upgrade: true` 来自 PVE user-data，必须用 `--ciupgrade 0` 关掉。
+- 公钥仍用 `--sshkeys` 注入；不要在 snippets 里放订阅地址、口令、设备 MAC 等私有信息。
 
 ### 更换软件源（`apk_repos`）
 
-cloud-init 有 Alpine 专用模块 `cc_apk_configure`，负责生成 `/etc/apk/repositories`。放进同一份 vendor-data 即可（PVE 的 user-data 里没有 `apk_repos` 键，不会冲突）：
+cloud-init 的 Alpine 模块 `cc_apk_configure` 负责生成 `/etc/apk/repositories`，放进同一份 vendor-data 即可：
 
 ```yaml
 apk_repos:
@@ -206,10 +201,9 @@ https://mirror.nju.edu.cn/alpine/v3.23/community
 
 要点：
 
-- `base_url` 填镜像的 alpine **根目录**，模块自己拼 `/<version>/main` 和 `/community`；URL 含冒号，YAML 里要加引号。
-- **`version` 必须和镜像版本对齐**（3.23.x → `'v3.23'`）。换镜像版本时同步改这里，否则会装出「内核 3.24 + 用户态 3.23」的混血系统 —— 和传统 ISO 脚本原来写死版本是同一类坑。
-- 模块只写文件，**不会自动 `apk update`**；设了 `--ciupgrade 0` 后首启也没有自动更新，开机后手动跑一次 `doas apk update`（或在 `runcmd` 里加）。
-- 该模块在 config 阶段执行，早于 final 阶段的包操作，换源对首启生效。换成国内镜像也能缓解首启 `apk upgrade` 访问 CDN 慢、长时间占用 apk 锁的问题。
+- `base_url` 填镜像的 alpine 根目录，模块自己拼 `/<version>/main` 和 `/community`。
+- `version` 必须和镜像版本对齐（3.23.x → `'v3.23'`），否则会装出内核与用户态版本不一致的系统。
+- 模块只写文件、**不会自动 `apk update`**；设了 `--ciupgrade 0` 后首启也没有自动更新，开机后手动跑一次 `doas apk update`。
 
 想让版本自动跟随镜像，可改用 `runcmd` 生成（不要和 `apk_repos` 同时用）：
 
@@ -220,8 +214,6 @@ runcmd:
     printf 'https://mirror.nju.edu.cn/alpine/v%s/main\nhttps://mirror.nju.edu.cn/alpine/v%s/community\n' "$V" "$V" > /etc/apk/repositories
     apk update
 ```
-
-取舍：显式 `version` 更声明式、和「版本必须锁定」一致；`runcmd` 免维护但偏命令式，二选一。另也可用通用的 `write_files` 直接覆盖 `/etc/apk/repositories`。
 
 ---
 
@@ -235,7 +227,7 @@ ssh alpine@<VM_IP>              # 用 alpine 登录，不是 root
 doas -s                         # 提权到 root；doas 规则由镜像预置
 ```
 
-- 若 `cloud-init status --long` 的 detail 显示 `DataSourceNone` 或日志里有 `Used fallback datasource`，说明镜像没认出 PVE 的 CIDATA。补救：进系统写 `/etc/cloud/cloud.cfg.d/99-datasource.cfg`（内容 `datasource_list: [NoCloud]`）后 `cloud-init clean`，再重新封模板；或退回使用带 `nocloud_` 前缀的 3.23.4 镜像。
+- 若 detail 显示 `DataSourceNone` 或日志里有 `Used fallback datasource`，说明镜像没认出 PVE 的 CIDATA。补救：进系统写 `/etc/cloud/cloud.cfg.d/99-datasource.cfg`（内容 `datasource_list: [NoCloud]`）后 `cloud-init clean`，再重新封模板；或改用带 `nocloud_` 前缀的 3.23.4 镜像。
 - 验证 root **不能**远程登录（应被拒绝），且 `ssh_pwauth` 为 false。
 - `qm cloudinit dump <vmid> user` 可在开机前核对 PVE 生成的 user-data 是否正确。
 
@@ -250,12 +242,8 @@ doas -s                         # 提权到 root；doas 规则由镜像预置
 | cloud-init 配置不生效 | 改完没 Regenerate Image；或 IP Config 留空 |
 | `DataSourceNone` / fallback | datasource 未识别，见第六节补救 |
 | 克隆后所有 VM 相同 machine-id / host key | 模板被提前启动过；重新封模板并清理 `/etc/machine-id`、`/var/lib/cloud` |
-| 磁盘只看到 2~3G | 扩容后靠 cloud-init 首次启动自动 growpart/resizefs，重启一次即可 |
-| `tz: not found` / 时区不对 | 云镜像精简未装 `tzdata`；`apk add tzdata` 后用 `setup-timezone -z Asia/Shanghai`，或用 vendor-data 的 `timezone:` |
-| `apk update` 报 `Unable to open log: Permission denied` | apk 需 root：用 `doas apk update`，不是脚本或镜像故障 |
-| `doas apk update` 报 `Unable to lock database: Resource temporarily unavailable` | cloud-init 首启的 `apk upgrade` 还在占 apk 锁；等 `cloud-init status --long` 显示 `status: done` 再执行，模板层设 `--ciupgrade 0` 根治 |
-| 用 `--cicustom "user=..."` 后公钥 / 主机名不生效 | `user=` 是替换不是合并，覆盖了 PVE 动态生成的 user-data；改用 `vendor=` |
-| 首启出现 `apk upgrade` 相关告警 | PVE 默认 `ciupgrade=1`；设 `--ciupgrade 0`，非致命 |
+| `doas apk update` 报 `Unable to lock database` | 首启 `apk upgrade` 还在占锁；等 `cloud-init status --long` 显示 done，或模板层设 `--ciupgrade 0` |
+| 用 `--cicustom "user=..."` 后公钥 / 主机名不生效 | `user=` 是替换不是合并，改用 `vendor=` |
 
 ---
 
@@ -263,5 +251,5 @@ doas -s                         # 提权到 root；doas 规则由镜像预置
 
 装好系统后接 [Mihomo](../Mihomo/README.md) 或 [sing-box](../sing-box/readme.md)。**注意两点兼容问题**：
 
-1. 下游脚本要求 root 权限（`Mihomo/install-mihomo-alpine.sh:60`、`sing-box/singbox-autoinit-alpine.sh:5` 都检查 `id -u == 0`），用 `doas ./xxx.sh` 运行，或 `doas -s` 后再执行。
+1. 下游脚本要求 root 权限（`Mihomo/install-mihomo-alpine.sh`、`sing-box/singbox-autoinit-alpine.sh` 都检查 `id -u == 0`），用 `doas ./xxx.sh` 运行，或 `doas -s` 后再执行。
 2. `sing-box/singbox-autoinit-alpine.sh` 会向 `sshd_config` 追加 `PermitRootLogin yes`，这会**打开 root 密码登录**、与本文的安全基线冲突。用 cloud-init 方式时请先去掉或改掉这一段（至少改成 `prohibit-password`）。

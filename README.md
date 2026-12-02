@@ -26,7 +26,6 @@ cd imagebuilder/25.12-immortalwrt
 
 ## 说明
 
-- 各子目录的 README 是各自的权威说明，本文件只做索引。
-- Alpine 部署提供两种方式：推荐 [PVE 9.x cloud-init 方式](Alpine/PVE9-cloud-init.md)（GUI / CLI 两套，默认 `alpine` 用户），[传统 ISO 安装脚本](Alpine/setup-alpine.sh) 保留为 legacy 备选。
+- Alpine 推荐 [PVE 9.x cloud-init 方式](Alpine/PVE9-cloud-init.md)（GUI / CLI 两套，默认 `alpine` 用户），[传统 ISO 脚本](Alpine/setup-alpine.sh) 为 legacy 备选。
 - 脚本里的订阅地址、SSH 公钥等均为占位符，使用前按各 README 替换；cloud-init 方式的公钥由 PVE 注入，不写入仓库。
 - 本仓库公开，请勿提交订阅地址、密钥、设备 MAC / 主机名等私有信息；相关路径已在 `.gitignore` 中忽略。
