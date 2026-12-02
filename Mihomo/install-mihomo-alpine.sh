@@ -579,8 +579,8 @@ start_services() {
     log "启动服务..."
     rc-service nftables restart
     rc-service sshd restart
-    rc-service qemu-guest-agent start || log "警告: qemu-guest-agent 启动失败（非关键，继续）"
-    rc-service mihomo start
+    rc-service qemu-guest-agent restart || log "警告: qemu-guest-agent 启动失败（非关键，继续）"
+    rc-service mihomo restart
 
     sleep 2
     if rc-service mihomo status | grep -q "started"; then
